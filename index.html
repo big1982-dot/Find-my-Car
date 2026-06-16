@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>איפה הרכב שלנו?</title>
+    <style>
+        /* עיצוב כללי של האפליקציה */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+            text-align: center;
+            overflow-x: hidden;
+        }
+
+        header {
+            background-color: #28a745; /* צבע ירוק המציין חיבור לרשת */
+            color: white;
+            padding: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* מיכל המפה - שומר על פרופורציות התמונה */
+        .map-container {
+            position: relative;
+            max-width: 100%;
+            margin: 20px auto;
+            display: inline-block;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        /* תמונת חניון הדפדפן */
+        .parking-image {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            pointer-events: auto; 
+        }
+
+        /* עיצוב הסמן (האייקון של הרכב) */
+        .car-marker {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23ff0000"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1-1.5 1zm11 0c-.83 0-1.5-.67-1.5-1s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1-1.5 1zM5 11l1.5-4.5h11L19 11H5z"/></svg>');
+            background-size: contain;
+            background-repeat: no-repeat;
+            transform: translate(-50%, -50%);
+            transition: all 0.3s ease;
+            display: none;
+        }
+
+        .status-text {
+            margin-top: 10px;
+            font-size: 1rem;
+            color: #333;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <header>איתור הרכב המשולב - מחובר לרשת</header>
+    
+    <div class="status-text" id="status">טוען מיקום אחרון מהשרת...</div>
+
+    <div class="map-container" id="mapContainer">
+        <img src="parking-map.jpg" alt="מגרש חניה" class="parking-image" id="parkingMap">
+        <div class="car-marker" id="carMarker"></div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // ========================================================
+        // מחיקת הבלוק למטה והדבקת ה-firebaseConfig שהעתקת קודם:
+        // ========================================================
+        const firebaseConfig = {
+                  apiKey: "AIzaSyCejKHD2p_Ip_3agITw8BdKzxKfldvppUs",
+                  authDomain: "our-car-finder.firebaseapp.com",
+                  projectId: "our-car-finder",
+                  storageBucket: "our-car-finder.firebasestorage.app",
+                  messagingSenderId: "257822489139",
+                  appId: "1:257822489139:web:4ef6f07fd392c8d4770146",
+                  measurementId: "G-2LKXCK1K1S"
+            
+        };
+        // ========================================================
+
+        // אתחול Firebase בקוד
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const carLocationRef = database.ref('car_location');
+
+        const mapContainer = document.getElementById('mapContainer');
+        const carMarker = document.getElementById('carMarker');
+        const statusText = document.getElementById('status');
+
+        // 1. האזנה לשינויים בזמן אמת מהשרת
+        carLocationRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data && data.x !== undefined && data.y !== undefined) {
+                carMarker.style.left = data.x + '%';
+                carMarker.style.top = data.y + '%';
+                carMarker.style.display = 'block';
+                statusText.innerText = "הרכב נמצא! עודכן לאחרונה ב: " + data.time;
+            } else {
+                statusText.innerText = "טרם סומן מיקום לרכב. לחצו על המפה לעדכון.";
+            }
+        });
+
+        // 2. עדכון השרת בלחיצה על המפה
+        mapContainer.addEventListener('click', function(event) {
+            const rect = mapContainer.getBoundingClientRect();
+            const xPercentage = ((event.clientX - rect.left) / rect.width) * 100;
+            const yPercentage = ((event.clientY - rect.top) / rect.height) * 100;
+
+            const currentTime = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+
+            statusText.innerText = "מעדכן שרת...";
+
+            // כתיבת הנתונים החדשים לשרת
+            carLocationRef.set({
+                x: xPercentage,
+                y: yPercentage,
+                time: currentTime
+            }).then(() => {
+                console.log("המיקום נשמר בהצלחה בשרת!");
+            }).catch((error) => {
+                statusText.innerText = "שגיאה בשמירה לשרת: " + error.message;
+            });
+        });
+    </script>
+
+</body>
+</html>
